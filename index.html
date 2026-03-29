@@ -814,11 +814,34 @@
     const seekBar = document.getElementById('seekBar');
 
     // --- Initialization ---
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       initApp();
-      setupShakaPlayer();
+      await setupShakaPlayer();
       setupEventListeners();
+      checkDRMSupport();
     });
+
+    async function checkDRMSupport() {
+      try {
+        await navigator.requestMediaKeySystemAccess('org.w3.clearkey', [{
+          initDataTypes: ['cenc'],
+          videoCapabilities: [{ contentType: 'video/mp4; codecs="avc1.42E01E"' }]
+        }]);
+      } catch (e) {
+        console.error('DRM Check: ClearKey not supported by this browser.', e);
+        const errorInfo = document.getElementById('errorInfo') || createErrorInfo();
+        errorInfo.innerHTML = `
+          <div class="debug-box">
+            <i class="fas fa-shield-alt"></i>
+            <h3>DRM Component Missing</h3>
+            <p>Your browser is blocking "Protected Content".</p>
+            <p><small>Enable it in <strong>Settings > Privacy > Site Settings > Protected Content</strong></small></p>
+            <button onclick="location.reload()" class="btn-reconnect">Reload Page</button>
+          </div>
+        `;
+        playerOverlay.classList.add('has-error', 'active');
+      }
+    }
 
     async function initApp() {
       try {
@@ -838,9 +861,12 @@
     }
 
     // --- Shaka Player Setup (Extreme Speed) ---
-    function setupShakaPlayer() {
+    async function setupShakaPlayer() {
       shaka.polyfill.installAll();
-      player = new shaka.Player(videoElement);
+      
+      // Modern initialization
+      player = new shaka.Player();
+      await player.attach(videoElement);
 
       // EXTREME OPTIMIZATION CONFIG
       player.configure({
@@ -849,7 +875,6 @@
           rebufferingGoal: 1,
           bufferBehind: 0,
           lowLatencyMode: true,
-          // Retry logic
           retryParameters: {
             timeout: 5000,
             maxAttempts: 5,
@@ -991,12 +1016,8 @@
 
       player.configure({
         drm: channel.drm ? { 
-          clearKeys: channel.drm,
-          servers: { 'org.w3.clearkey': '' } // Explicitly enable clearkey
-        } : { clearKeys: {} },
-        streaming: {
-          lowLatencyMode: true
-        }
+          clearKeys: channel.drm
+        } : { clearKeys: {} }
       });
 
       try {
