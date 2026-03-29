@@ -1016,7 +1016,8 @@
 
       player.configure({
         drm: channel.drm ? { 
-          clearKeys: channel.drm
+          clearKeys: channel.drm,
+          ignoreDrmInfo: true // Force use of our keys even if manifest says Widevine
         } : { clearKeys: {} }
       });
 
